@@ -17,19 +17,22 @@ struct WorkspaceView: View {
     @AppStorage("useTypingBursts") private var useTypingBursts = true
     @AppStorage("correctionPercent") private var corrections = 2
     @AppStorage("wordWindowMode") private var windowMode = WordWindowMode.visible
+    @AppStorage("interpretFormattingMarkers") private var interpretFormattingMarkers = false
     @State private var source = TextSource.manual
     @State private var manual = ""
     @State private var documents: [WordDocument] = []
     @State private var target: WordDocument?
     @State private var wordMessage: String?
     @State private var checkingWord = false
+    @State private var parsedInput: MarkedText? = MarkedText(plain: "")
+    @State private var formattingError: String?
 
     private var writing: Bool { run.phase != .idle }
     private var text: String { source == .manual ? manual : photos.transcript }
     private var pace: Pace {
         Pace(wordsPerMinute: wpm, burstWordsPerMinute: useTypingBursts ? burstWPM : nil, correctionPercent: corrections)
     }
-    private var characterCount: Int { text.count }
+    private var characterCount: Int { parsedInput?.text.count ?? 0 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -63,9 +66,21 @@ struct WorkspaceView: View {
                     } else {
                         PhotoSourceView(account: account, workspace: photos, writing: writing)
                     }
-                    Text("\(characterCount.formatted()) characters")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                    HStack {
+                        Toggle("Formatting markers", isOn: $interpretFormattingMarkers)
+                            .disabled(writing)
+                        Spacer()
+                        Text("\(characterCount.formatted()) characters")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    if let formattingError {
+                        Text(formattingError).font(.callout).foregroundStyle(.red)
+                    } else if interpretFormattingMarkers {
+                        Text("🟨highlight🟨   🟥strikethrough🟥   ~~strikethrough~~")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -88,6 +103,8 @@ struct WorkspaceView: View {
         }
         .frame(minWidth: 820, minHeight: 550)
         .task { await reloadDocuments(prompt: false) }
+        .onChange(of: text, initial: true) { _, _ in updateInput() }
+        .onChange(of: interpretFormattingMarkers) { _, _ in updateInput() }
         .onChange(of: source) { _, selection in
             if selection == .photos { account.load() }
         }
@@ -194,14 +211,26 @@ struct WorkspaceView: View {
             } else {
                 Button("Write to Word") {
                     guard let target else { return }
+                    updateInput()
+                    guard let parsedInput else { return }
                     wpm = pace.wordsPerMinute
                     if let burst = pace.burstWordsPerMinute { burstWPM = burst }
                     corrections = pace.correctionPercent
-                    run.start(text: text, pace: pace, document: target, mode: windowMode)
+                    run.start(input: parsedInput, pace: pace, document: target, mode: windowMode)
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(text.isEmpty || target == nil || (source == .photos && photos.busy))
+                .disabled(characterCount == 0 || target == nil || (source == .photos && photos.busy))
             }
+        }
+    }
+
+    private func updateInput() {
+        do {
+            parsedInput = try interpretFormattingMarkers ? MarkedText(marked: text) : MarkedText(plain: text)
+            formattingError = nil
+        } catch {
+            parsedInput = nil
+            formattingError = error.localizedDescription
         }
     }
 

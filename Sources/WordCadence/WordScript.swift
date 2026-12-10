@@ -82,13 +82,40 @@ enum WordScript {
                 set editRange to create range chosen start editStart end editEnd
                 set content of editRange to insertion
                 set newEnd to (end of content of text object of chosen) - 1
+                set formattingIssue to ""
+                if item 8 of args is true and insertion is not "" and insertion is not return then
+                    try
+                        set insertedEnd to editEnd + newEnd - endPosition
+                        set styleRange to create range chosen start editStart end insertedEnd
+                        if not my sameText((content of styleRange as text), insertion) then
+                            error "The inserted range did not match the requested text."
+                        end if
+                        my applyInlineStyle(styleRange, item 9 of args, item 10 of args)
+                    on error detail
+                        set formattingIssue to "Word inserted the text but could not apply its formatting. " & detail
+                    end try
+                end if
                 set tailStart to newEnd - 48
                 if tailStart < 0 then set tailStart to 0
                 set tailRange to create range chosen start tailStart end newEnd
-                return {newEnd, (content of tailRange as text)}
+                return {newEnd, (content of tailRange as text), formattingIssue}
             end tell
         end timeout
     end dispatchCommand
+
+    on applyInlineStyle(styleRange, wantsYellow, wantsStrike)
+        tell application id "com.microsoft.Word"
+            set desiredHighlight to no highlight
+            if wantsYellow then set desiredHighlight to yellow
+            if highlight color index of styleRange is not desiredHighlight then
+                set highlight color index of styleRange to desiredHighlight
+            end if
+            set rangeFont to font object of styleRange
+            if strike through of rangeFont is not wantsStrike then
+                set strike through of rangeFont to wantsStrike
+            end if
+        end tell
+    end applyInlineStyle
 
     on sameText(leftText, rightText)
         return (id of leftText) is (id of rightText)

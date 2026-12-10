@@ -1,4 +1,5 @@
 import AppKit
+import CadenceCore
 import CoreServices
 
 struct WordDocument: Identifiable, Hashable {
@@ -10,6 +11,7 @@ struct WordDocument: Identifiable, Hashable {
 struct WordTail {
     let position: Int32
     let text: String
+    let formattingIssue: String?
 }
 
 @MainActor
@@ -76,26 +78,31 @@ final class WordClient {
     }
 
     func edit(_ document: WordDocument, tail: WordTail, replacing expected: String = "",
-              at position: Int32? = nil, with text: String) throws -> WordTail {
+              at position: Int32? = nil, with text: String, format: InlineFormat? = nil) throws -> WordTail {
         let args = identity(document) + [
             NSAppleEventDescriptor(int32: tail.position),
             NSAppleEventDescriptor(string: tail.text),
             NSAppleEventDescriptor(string: expected),
             NSAppleEventDescriptor(string: text.replacingOccurrences(of: "\n", with: "\r")),
-            NSAppleEventDescriptor(int32: position ?? tail.position - 1)
+            NSAppleEventDescriptor(int32: position ?? tail.position - 1),
+            NSAppleEventDescriptor(boolean: format != nil),
+            NSAppleEventDescriptor(boolean: format?.contains(.highlight) == true),
+            NSAppleEventDescriptor(boolean: format?.contains(.strike) == true)
         ]
-        return try readTail(call("edit", arguments: args))
+        let response = try call("edit", arguments: args)
+        let issue = response.atIndex(3)?.stringValue
+        return try readTail(response, formattingIssue: issue == "" ? nil : issue)
     }
 
     private func identity(_ document: WordDocument) -> [NSAppleEventDescriptor] {
         [NSAppleEventDescriptor(string: document.name), NSAppleEventDescriptor(string: document.path)]
     }
 
-    private func readTail(_ descriptor: NSAppleEventDescriptor) throws -> WordTail {
+    private func readTail(_ descriptor: NSAppleEventDescriptor, formattingIssue: String? = nil) throws -> WordTail {
         guard descriptor.numberOfItems >= 2,
               let position = descriptor.atIndex(1)?.int32Value,
               let text = descriptor.atIndex(2)?.stringValue else { throw AppFailure.wordResponse }
-        return WordTail(position: position, text: text)
+        return WordTail(position: position, text: text, formattingIssue: formattingIssue)
     }
 
     private func call(_ command: String, arguments: [NSAppleEventDescriptor] = []) throws -> NSAppleEventDescriptor {
