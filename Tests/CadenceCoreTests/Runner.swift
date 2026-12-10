@@ -11,6 +11,7 @@ enum Runner {
         TypingPlanTests().testBurstHasItsOwnAverageWithoutChangingTheRunDuration()
         TypingPlanTests().testSentenceStartsGenerallyRunFaster()
         PageChecks.run()
+        MarkedTextChecks.run()
         print("All cadence checks passed.")
     }
 }
