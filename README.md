@@ -12,6 +12,15 @@ Word Cadence is a native macOS utility for writing text into an open Microsoft W
 
 Use **Pause** and **Resume** to suspend a run. **Stop** leaves the completed text in Word and attempts to fix any pending typo. Keep Word open and avoid editing the destination during a run. If the document's end changes, the app stops. The destination needs to be editable. With **Track Changes** enabled, Word records the writing as revisions and keeps your existing revisions available for review. Documents that allow only tracked edits also work.
 
+## Highlight and cross out text
+
+Turn on **Formatting markers** and use paired marks in the editor.
+
+- `🟨yellow highlight🟨`
+- `🟥crossed-out text🟥` or `~~crossed-out text~~`
+
+Word Cadence types the enclosed text with the corresponding formatting. The marker characters and optional single spaces just inside the squares are skipped. Text outside the marks is typed without highlight or strikethrough. A crossed-out passage stays part of the document as text with strikethrough formatting. Pacing and typo corrections apply to the visible text.
+
 ## Window modes
 
 - **Visible** brings the selected Word window forward and restores it from the Dock if needed.
